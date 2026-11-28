@@ -1,0 +1,62 @@
+# ShopKart Pakistan — Online Shopping / E-Commerce Platform
+# MySQL 8 + Express backend + React/Vite frontend
+#   docker compose up --build
+#   frontend: http://localhost:5173
+#   backend:  http://localhost:5000/api/health
+#   demo logins: admin@demo.pk / customer@demo.pk — password Demo1234!
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: shopkart-db
+    environment:
+MYSQL_ROOT_PASSWORD: <redacted>
+      MYSQL_DATABASE: shopkart_db
+      MYSQL_USER: shopkart
+MYSQL_PASSWORD: <redacted>
+    ports:
+      - "3306:3306"
+    volumes:
+      - shopkart_mysql_data:/var/lib/mysql
+      # schema + seed run automatically on first start (alphabetical order)
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-shopkart_root_pw}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: shopkart-backend
+    environment:
+      PORT: 5000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: shopkart
+DB_PASSWORD: <redacted>
+      DB_NAME: shopkart_db
+JWT_SECRET: <redacted>
+      JWT_EXPIRES_IN: 7d
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: shopkart-frontend
+    environment:
+      VITE_API_PROXY: http://backend:5000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  shopkart_mysql_data:
